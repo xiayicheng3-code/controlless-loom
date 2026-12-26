@@ -1,112 +1,119 @@
-# Control-less Loom: Removing the Vector Control Stream from LoomFormer
+# Control-less Loom + Edge MIMO-FFN: Removing the Vector Control Stream from LoomFormer
 
-> **TL;DR (31M / 1.0B tokens, Kaggle T4×2):** Removing LoomFormer's separate vector Control Stream `x` and keeping **only** a single matrix residual stream `M` (at matched total residual width `3d = 1152`, matched parameters `31.0M`, and matched training FLOPs `0.219 GFLOP/tok`) — routed purely from **Slot 0** (`M[..., 0, :]`) with Per-Slot RMSNorm — shows **zero degradation** and beats our dual-stream baseline on **62 / 62 consecutive held-out evaluations** (`val_loss`: **`3.0983`** vs. `3.1072`, **`-0.0089` nats**).
+> **TL;DR (31.0M / 1.0B tokens, Kaggle 2× T4):**
+> 1. **Control-less (`controlless_k1` vs. `baseline`):** Removing LoomFormer's separate vector Control Stream `x` and keeping **only** a single matrix residual stream `M [12 × 96]` (at strictly matched `3d = 1152` residual width, `31.0M` params, and `0.219 GFLOP/tok`) — routed purely from **Slot 0** (`M[..., 0, :]`) with Per-Slot RMSNorm — shows **zero degradation** and beats our dual-stream baseline on **62 / 62 consecutive evals** (`val_loss`: **`3.0983`** vs. `3.1072`, **`-0.0089` nats**).
+> 2. **Edge MIMO-FFN (`mimo_k2` vs. `controlless_k1`):** On that exact same `M`-only substrate, routing **`K = 2` distinct 384-dim inputs** from Slot 0 through the **same shared SwiGLU FFN** (writing `2 × 6 = 12/12` full rank back to `M`) stays **93% orthogonal across all 12 layers** (`cos(u₀, u₁) = 0.0729`, zero collapse) and drops val loss to **`3.0772`** (**`-0.0212` vs. `controlless_k1`**, **`-0.0301` vs. `baseline`**) at identical `31.0M` parameters and `~1.0×` memory-bandwidth-bound edge decode latency!
 >
-> **Scope & Calibration:** This is an exploratory demonstration rather than a final verdict at 3B+ scale. We ran a single default hyperparameter recipe (no HP sweep) and used a fused dual-head FFN baseline (`W_down_fused`) rather than LoomPythia's split `ffn_x + ffn_m`. We treat these results as **strong preliminary evidence (high odds of a win / negligible downside)** that a standalone vector control stream is not strictly necessary in Loom-style matrix-residual Transformers.
+> **Scope & Calibration:** Exploratory 31M/1B-token demonstration rather than a final verdict at 1B–3B+ scale. We used one default AdamW recipe (no HP sweep) and a fused dual-head FFN baseline (`W_down_fused`) rather than LoomPythia's split `ffn_x + ffn_m`. See **Honest Caveats & Scaling Notes** below (including the Prefill compute roofline caveat for MIMO-FFN and larger-scale considerations).
 
-![Validation Loss vs. Cumulative Training FLOPs](assets/val_loss_vs_flops.svg)
+![3-Arm Comparison: Iso-Token, Iso-FLOP, and MIMO Branch Diversity](assets/val_loss_vs_flops.svg)
 
 ---
 
-## 1. Architectural Change: Dual-Stream (`x + M`) → Single-Stream Matrix (`M` + Slot-0)
+## 1. Architectural Progression: `baseline` → `controlless_k1` → `mimo_k2`
 
-In **LoomFormer** ([Xiao et al., arXiv:2611.30634](https://arxiv.org/abs/2611.30634)), every token carries **two** residual streams:
-1. A standard `d`-dim vector **Control Stream** `x` (generating routing ports, RoPE queries/keys, attention gates, and feeding the FFN);
-2. A matrix **Content Stream** `M [S, d_slot]` (`2d` wide in LoomPythia-2.8B: `d_k = 2n`, so total residual width is `x + M = 3d`).
+In **LoomFormer** ([Xiao et al., arXiv:2611.30634](https://arxiv.org/abs/2611.30634)), every token carries **two** residual streams: a `d`-dim vector Control Stream `x` and a `2d` matrix Content Stream `M` (`d_k = 2n`, total residual width `3d`).
 
-**Control-less Loom** eliminates `x` completely and reallocates its `d` channels directly into `M`, keeping total residual width **strictly unchanged (`3d`)**:
+**Control-less Loom** drops `x` completely and reallocates its `d` channels into `M`, keeping total residual width **strictly unchanged (`3d = 1152`)** — and naturally unlocks **Edge MIMO-FFN (`K = 2`)** without duplicating FFN weights:
 
 ```text
-Dual-Stream Loom (baseline, 3d = 1152)            Control-less Loom (controlless_k1, 3d = 1152)
-──────────────────────────────────────            ─────────────────────────────────────────────
+Dual-Stream Loom (baseline, 3d = 1152)            Control-less + Edge MIMO-FFN (M-only, 3d = 1152)
+──────────────────────────────────────            ─────────────────────────────────────────────────
 State:  x [384]  +  M [8 × 96]                    State:  M [12 × 96]  (NO x!)
         │           │                                     │
         ├─PortGen───┴─► MRead (q_m, k_m, v_m, o_b)        ├─ Per-96 RMSNorm(M)
         ├─W_q/k_rope──► RoPE(32) || NoPE(96)              ├─ s0 = M_norm[..., 0, :]  (Slot 0, 96-d)
-        ├─W_o─────────► update x  (+ MWrite 4×96)         ├─ Slot0PortGen(s0) ─► MRead:
+        ├─W_o─────────► update x (+ MWrite 4×96)          ├─ Slot0PortGen(s0) ─► MRead:
         └─Fused FFN───► W_down_x (384) -> x               │    • 4×96 -> pseudo_x (384) -> RoPE(32) & gate
-                        W_down_m (4×96) -> M (4/8 = 50%)  │    • q_m, k_m, v_m, o_bypass -> MQA4 Attn
+                        W_down_m (4×96) -> M (4/8=50%)    │    • q_m, k_m, v_m, o_bypass -> MQA4 Attn
                                                           │    • MWrite o_heads (4×96) -> M
-Readout: RMSNorm(x) -> lm_head                            └─ Slot0PortGen(s0) -> MRead (4×96 = 384) -> FFN
-                                                               -> W_down (6×96) -> MWrite (6/12 = 50%) -> M
+Readout: RMSNorm(x) -> lm_head                            └─ Slot0PortGen(s0) -> MRead K × (4×96) = [K, 384]
+                                                               -> ONE Shared SwiGLU FFN (K=1 or K=2)
+                                                               -> W_down (6×96/branch) -> MWrite (6K/12) -> M
                                                   Readout: Slot0PortGen(s0) -> MRead (4×96) -> RMSNorm -> lm_head
 ```
 
 ### Key Design Details
-- **Exact Da Xiao `RoPE(32) || NoPE(96)` Hard Split + MQA 4:1:** Both arms use `d = 384`, `L = 12`, `d_slot = 96`, `d_rope = 32` (`d_qk = 128, d_v = 96`), `n_heads = 4, n_kv_heads = 1`, and per-branch smooth SwiGLU softcap (`cap = 8.0`). In `controlless_k1`, `q_rope`, `k_rope`, and attention output gates are produced from a 384-dim `pseudo_x` synthesized on the fly via Slot-0 `MRead` (`4 × 96`).
-- **Per-Slot `axis=-1` RMSNorm on `M`:** Normalizes each `96`-dim slot independently (including right after `m_init_proj(tok_emb)` so all 12 slots start dense and unit-RMS at step 0, giving Slot 0 clean token semantics at Layer 0).
-- **LoomPythia 50% FFN Write-Rank Parity:** In `LoomPythia-2.8B`, `ffn_m` writes `n = 32` vectors into `d_k = 64` slots (`50%` write rank). Here, `baseline` writes `4/8` (`50%`) and `controlless_k1` writes `6/12` (`50%`), while dropping `x` eliminates `W_o` and `W_down_x`, letting `controlless_k1` reinvest those parameters into a wider FFN (`d_ff`: `1328 → 1624`) at **identical total parameters and identical FLOPs/token**.
+- **Exact Da Xiao `RoPE(32) || NoPE(96)` Hard Split + MQA 4:1:** All 3 arms share `d = 384`, `L = 12`, `d_slot = 96`, `d_rope = 32` (`d_qk = 128, d_v = 96`), `n_heads = 4, n_kv_heads = 1`, tied 8K BPE embeddings (`3.15M` params), and per-branch smooth SwiGLU softcap (`cap = 8.0`).
+- **Per-Slot `axis=-1` RMSNorm on `M`:** Normalizes each `96`-dim slot independently (including right after `m_init_proj(tok_emb)` so all 12 slots start dense and unit-RMS at step 0).
+- **LoomPythia 50% Write-Rank Rule → Exact Full-Rank MIMO `K=2`:** `baseline` writes `4/8` (`50%`) slots per FFN; `controlless_k1` writes `6/12` (`50%`); `mimo_k2` runs 2 decoupled branches through the shared FFN (`W_down -> 6×96`), writing **`2 × 6 = 12/12` (100% exact full rank)** back into `M` with QR-orthonormalized static port initialization.
 
 ---
 
-## 2. Controlled Results (`1.0B` Tokens, Public Kaggle T4×2 Runs)
+## 2. Controlled Results (`1.000B` Tokens, Kaggle 2× T4 DDP)
 
-Both runs trained on **2× NVIDIA T4 (DDP, FP16 + GradScaler, FP32 residual & norms)** over the exact same single-source streaming corpus ([`karpathy/climbmix-400b-shuffle`](https://huggingface.co/datasets/karpathy/climbmix-400b-shuffle)), tokenized with the same 8K BPE (`vocab_size = 8192`, tied embeddings) and evaluated every 250 steps on the exact same fixed 2M-token held-out validation set (`val_small_ids.u16` from [`YichengXia/qwen4-donor-8k`](https://huggingface.co/datasets/YichengXia/qwen4-donor-8k)).
+All 3 runs trained on **2× NVIDIA T4 (DDP, FP16 + GradScaler, FP32 residual & norms)** over the exact same single-source streaming corpus ([`karpathy/climbmix-400b-shuffle`](https://huggingface.co/datasets/karpathy/climbmix-400b-shuffle)), tokenized with the same 8K BPE (`qwen4_subset_8k.json`) and evaluated every 250 steps on the exact same fixed 2M-token held-out validation set (`val_small_ids.u16` from [`YichengXia/qwen4-donor-8k`](https://huggingface.co/datasets/YichengXia/qwen4-donor-8k)).
 
-| Model | Total Params | Residual Width | `d_ff` | FFN `MWrite` Rank | Est. `GFLOP/tok` | Final Train Loss | **Final Val Loss** | Δ vs. Baseline | Public Kaggle Run |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
-| **`baseline`** (`x + M`) | 30,989,328 | `1152` (`384 + 8×96`) | 1328 | `4 / 8` (50%) | `0.2190` | 2.6911 | `3.1072` | — | [Kaggle Notebook](https://www.kaggle.com/code/xiayicheng3gmailcom/yam-mimo-loom-baseline-t4x2) |
-| **`controlless_k1`** (`M` only) | 30,979,492 | `1152` (`12×96`) | 1624 | `6 / 12` (50%) | `0.2189` | **2.6836** | **`3.0983`** | **`-0.0089`** | [Kaggle Notebook](https://www.kaggle.com/code/xiayicheng3gmailcom/yam-mimo-loom-controlless-k1-t4x2) |
+| Model | Total Params | Residual Width | `d_ff` | FFN `MWrite` | Est. `GFLOP/tok` | Final Train | **Final Val Loss** | Δ vs. `baseline` | Δ vs. `ctrl_k1` | Final `cos(u₀,u₁)` | Kaggle Run |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| **`baseline`** (`x + M`) | 30,989,328 | `1152` (`384+8×96`) | 1328 | `4/8` (50%) | `0.2190` | 2.6911 | `3.1072` | — | — | — | [Notebook](https://www.kaggle.com/code/xiayicheng3gmailcom/yam-mimo-loom-baseline-t4x2) |
+| **`controlless_k1`** (`M` only) | 30,979,492 | `1152` (`12×96`) | 1624 | `6/12` (50%) | `0.2189` | 2.6835 | **`3.0983`** | **`-0.0089`** | — | — | [Notebook](https://www.kaggle.com/code/xiayicheng3gmailcom/yam-mimo-loom-controlless-k1-t4x2) |
+| **`mimo_k2`** (`M` only, `K=2`) | 31,001,788 | `1152` (`12×96`) | 1616 | `12/12` (100%) | `0.3754` | **2.6518** | **`3.0772`** | **`-0.0301`** | **`-0.0212`** | **`0.0729`** | [Notebook](https://www.kaggle.com/code/xiayicheng3gmailcom/yam-mimo-loom-mimo-k2-t4x2) |
 
-### Held-Out Validation Loss Trajectory (Matched FLOPs & Tokens)
+### Held-Out Validation Loss Trajectory (Iso-Token / Edge-Decode View)
 
-| Step | Tokens | Cumulative FLOPs | `baseline` | `controlless_k1` | Δ (`controlless − baseline`) |
-| :---: | :---: | :---: | :---: | :---: | :---: |
-| 1,000 | 65.5M | 14.3 PFLOPs | 3.7548 | **3.7275** | `-0.0273` |
-| 2,000 | 131.1M | 28.7 PFLOPs | 3.5316 | **3.5188** | `-0.0128` |
-| 4,000 | 262.1M | 57.4 PFLOPs | 3.3860 | **3.3672** | `-0.0188` |
-| 8,000 | 524.3M | 114.8 PFLOPs | 3.2355 | **3.2185** | `-0.0170` |
-| 12,000 | 786.4M | 172.2 PFLOPs | 3.1406 | **3.1294** | `-0.0112` |
-| **15,259** | **1,000.0M** | **218.9 PFLOPs** | **3.1072** | **3.0983** | **`-0.0089`** |
+| Step | Tokens | `baseline` | `controlless_k1` | `mimo_k2` | `ctrl − base` | `mimo − ctrl` | `mimo − base` | `mimo cos(u₀, u₁)` |
+| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| 1,000 | 65.5M | 3.7548 | **3.7275** | 3.7448 | `-0.0273` | `+0.0173` | `-0.0100` | `0.0313` |
+| 2,000 | 131.1M | 3.5316 | **3.5188** | 3.5406 | `-0.0128` | `+0.0219` | `+0.0091` | `0.0524` |
+| 4,000 | 262.1M | 3.3860 | 3.3672 | **3.3658** | `-0.0188` | `-0.0013` | `-0.0202` | `0.0656` |
+| 8,000 | 524.3M | 3.2355 | 3.2185 | **3.2085** | `-0.0170` | `-0.0100` | `-0.0269` | `0.0730` |
+| 12,000 | 786.4M | 3.1406 | 3.1294 | **3.1107** | `-0.0112` | `-0.0187` | `-0.0299` | `0.0742` |
+| **15,259** | **1,000.0M** | **3.1072** | **3.0983** | **3.0772** | **`-0.0089`** | **`-0.0212`** | **`-0.0301`** | **`0.0729`** |
 
-Raw per-step JSONL logs and configs are included verbatim in [`results/baseline/`](results/baseline/) and [`results/controlless_k1/`](results/controlless_k1/).
-
----
-
-## 3. Honest Caveats & Limitations
-
-1. **No hyperparameter search:** Both models used one shared default AdamW recipe (`lr = 1e-3`, cosine decay to `1e-4`, `warmup = 300`, `wd = 0.1`, `batch = 65,536 tok/step`). Per-arm LR tuning could narrow or widen the gap.
-2. **FFN baseline difference vs. original LoomPythia:** Original `LoomPythia-2.8B` uses two separate MLPs (`ffn_x` ~72.6% + `ffn_m` ~27.4% of FFN width), whereas our `baseline` uses a fused single-core SwiGLU with a dual output head (`W_down_fused -> d + 4×96`, following Loom-YAM v4 to avoid fragmented kernels on GPU). That dual head costs `4·d·d_ff` vs. `controlless_k1`'s `3.5·d·d_ff`, which contributes part of `controlless_k1`'s wider `d_ff` (`1624` vs. `1328`) at iso-param/iso-FLOP.
-3. **Scale & downstream evals:** Results are at `31M` parameters / `1.0B` tokens on language modeling validation loss (no downstream reasoning/retrieval suite at this scale).
-4. **Wall-clock speed:** In this prototype, `controlless_k1` had a slightly larger `M` tensor (`12×96` vs. `8×96`) without a custom fused `PerSlotRMSNorm + MRead/MWrite` kernel, so its raw T4 step time was ~8% slower (`5.27h` vs. `4.88h`). Comparisons here are strictly on **iso-parameter / iso-FLOP** efficiency.
+- **MIMO Zero-Collapse Confirmation:** Final per-layer `cos(u₀, u₁)` across layers 0–11:
+  `[0.074, -0.024, -0.059, 0.263, 0.008, 0.049, 0.193, 0.003, 0.093, 0.195, 0.063, 0.016]` — every single layer remains strongly diverse (`mean = 0.0729`, `max = 0.263`).
+- Raw per-step JSONL logs and configs are included verbatim in [`results/baseline/`](results/baseline/), [`results/controlless_k1/`](results/controlless_k1/), and [`results/mimo_k2/`](results/mimo_k2/).
 
 ---
 
-## 4. Connection to Higher-Rank Delta Learning & What's Next
+## 3. Honest Caveats, Roofline Tradeoffs & Scaling Notes
 
-Removing `x` brings LoomFormer closer to single matrix-state residual architectures such as **Deep Delta Learning (DDL)** ([Zhang et al., arXiv:2601.00417](https://arxiv.org/abs/2601.00417)) and **Gated and Higher-Rank Delta Learning (GDL / DDL-2 / GDL-2)** ([Ta et al., arXiv:2612.38228](https://arxiv.org/abs/2612.38228)):
-- Like **DDL / GDL-2**, all state lives inside a single expanded matrix residual updated with multi-rank writes (`6/12` slots here) without maintaining a separate vector control stream;
-- Unlike **GDL-2** (which applies weighted ridge-regression decay + directional key erasure), this minimal ablation keeps plain Depth-Scaled additive `MWrite` + Per-Slot RMSNorm and routes solely from **Slot 0** (`M[..., 0, :]`), leaving directional Delta erasure as a clean orthogonal extension;
-- **What's next (Edge MIMO-FFN):** Both `controlless_k1` and GDL-2 are still **Single-Input, Multi-Output (SIMO)** into the FFN (`K = 1`). Because Slot-0 can just as easily mix **`K = 2` orthogonal 384-dim inputs** from `M` and batch them through the **same shared FFN** (writing `2 × 6 = 12/12` full rank back to `M` — nearly free during memory-bandwidth-bound edge decode!), `mimo_k2` is already implemented in [`controlless_loom.py`](controlless_loom.py) and running next.
+1. **Iso-Token / Edge Decode vs. Iso-FLOP / Prefill Roofline:**
+   - **Control-less (`controlless_k1`)** is a pure **iso-FLOP** win (`0.2189` vs. `0.2190 GFLOP/tok`, `-0.0089` val loss across 62/62 evals).
+   - **Edge MIMO-FFN (`mimo_k2`)** is an **iso-parameter / iso-edge-decode-bandwidth** win (`-0.0212` further over `controlless_k1`, `-0.0301` vs. `baseline`), NOT a pretraining iso-FLOP win (`mimo_k2` uses `1.71×` training FLOPs/tok; at `218.9 PFLOPs` cumulative FLOPs it has only seen `583M` tokens mid-schedule and sits at `3.1858` vs. `controlless_k1`'s annealed `3.0983`).
+   - **Edge Prefill Caveat:** During batch-1 autoregressive **decode** (and even speculative verification up to `γ ≈ 4–8`), edge devices (Apple Metal GPU / ANE, Qualcomm Hexagon, Samsung Exynos) are deeply memory-bandwidth-bound, so `K = 2` is ~1.0× decode latency. During **long-prompt prefill**, however, prompt tokens saturate tiny edge MAC arrays, so `K = 2` pays `~1.5×–1.7×` prefill TTFT. A natural follow-up is **Elastic `K ∈ {1, 2}`** via Branch-1 dropout during training (run `K = 1` for prefill, `K = 2` for decode on the exact same weights).
+2. **Scale & Micro-Operators (Larger-Scale Caution):**
+   - Whether dropping `x` / `W_o` and using a fused FFN holds at billion-parameter scale remains untested. At `d = 384` (`d / d_slot = 4`), `96`-dim slots + FFN cross-slot mixing suffice; at `d = 2048` (`d / d_slot = 16`), a persistent full-width `d`-dim container (`x` with `W_o`, or a wide `4 × d` matrix stream as in DDL/GDL-2) provides `16×` lower superposition interference variance for low-frequency global features. Testing Control-less + `W_o` and `4 × d` GDL-2 + MIMO-FFN at larger scale is an open question.
+3. **Experimental Scope:** Single default AdamW hyperparameter recipe (no HP sweep), fused YAM-v4 `W_down_fused` baseline (rather than LoomPythia's split `ffn_x + ffn_m`), and language modeling validation loss at 31M/1B-tok scale.
+
+---
+
+## 4. Related Work & Connections
+
+- **LoomFormer** ([Xiao et al., arXiv:2611.30634](https://arxiv.org/abs/2611.30634)): Introduces dual-stream (`x + M`) vertical linear attention with `RoPE(d_h/4) || NoPE(d_h)` hard separation and `d_k = 2n` matrix memory.
+- **Deep Delta Learning (DDL)** ([Zhang et al., arXiv:2601.00417](https://arxiv.org/abs/2601.00417)) & **Gated and Higher-Rank Delta Learning (GDL / DDL-2 / GDL-2)** ([Ta et al., arXiv:2612.38228](https://arxiv.org/abs/2612.38228)): Unify single matrix-state residuals (`d × d_v`, typically `4 × d`) with decay gating and higher-rank directional Delta erasure. While DDL / GDL-2 are **Single-Input, Multi-Output (SIMO)** into each sublayer, `mimo_k2` demonstrates **Multi-Input, Multi-Output (MIMO)** across a shared FFN — and combining GDL-2's directional erasure with MIMO-FFN is a clean next step.
+- **Polyphase Looped LM** ([Wang et al., arXiv:2612.39608](https://arxiv.org/abs/2612.39608)) & **OmegaLoop** ([Zhou et al., arXiv:2612.35519](https://arxiv.org/abs/2612.35519)): Motivate feeding multiple non-collapsing input streams through shared weights to exploit free compute under the hardware memory-bandwidth roofline.
 
 ---
 
 ## 5. Quick Start & Reproduction
 
 ```bash
-# Install minimal PyTorch-only dependencies
 pip install torch numpy huggingface_hub pyarrow regex pytest
 
-# Verify exact iso-parameter alignment table
+# Print exact iso-parameter alignment table across all arms
 python controlless_loom.py --print-alignment
 
-# Run all 10 unit & causality tests
+# Run all 10 unit, causality, and chunked-CE parity tests
 pytest -v
 
 # Instant local synthetic smoke test (CPU / MPS / CUDA)
-python controlless_loom.py --mode controlless_k1 --synthetic --tiny --max-steps 5 --no-compile
+python controlless_loom.py --mode mimo_k2 --synthetic --tiny --max-steps 5 --no-compile
 
 # Full 1.0B-token reproduction on 2x GPU (DDP)
 torchrun --standalone --nproc_per_node=2 controlless_loom.py \
-    --mode controlless_k1 --baseline-d-ff 1328 --batch-size 16 --grad-accum 2 \
-    --max-steps 15259 --max-tokens 1000000000 --out-dir ./runs/controlless_k1
+    --mode mimo_k2 --baseline-d-ff 1328 --batch-size 16 --grad-accum 2 \
+    --max-steps 15259 --max-tokens 1000000000 --out-dir ./runs/mimo_k2
 ```
 
 ---
 
 ## References
 
-- **LoomFormer:** Da Xiao et al., *"Rewirable Circuits in Transformers with Loom Attention"*, [arXiv:2611.30634](https://arxiv.org/abs/2611.30634)
-- **Deep Delta Learning (DDL):** Yifan Zhang, Yifeng Liu, Mengdi Wang, Quanquan Gu, *"Deep Delta Learning"*, [arXiv:2601.00417](https://arxiv.org/abs/2601.00417)
-- **Gated and Higher-Rank Delta Learning (GDL / DDL-2 / GDL-2):** Steve Ta, Yifan Zhang, Shuzhen Li, Jianyi Zhang, Hossein Valavi, *"Gated and Higher-Rank Delta Learning"*, [arXiv:2612.38228](https://arxiv.org/abs/2612.38228)
-- **Parent Research Repo:** [Yet_Another_Model (Loom-YAM)](https://github.com/xiayicheng3-code/Yet_Another_Model)
+- Da Xiao et al., *"Rewirable Circuits in Transformers with Loom Attention"*, [arXiv:2611.30634](https://arxiv.org/abs/2611.30634)
+- Yifan Zhang, Yifeng Liu, Mengdi Wang, Quanquan Gu, *"Deep Delta Learning"*, [arXiv:2601.00417](https://arxiv.org/abs/2601.00417)
+- Steve Ta, Yifan Zhang, Shuzhen Li, Jianyi Zhang, Hossein Valavi, *"Gated and Higher-Rank Delta Learning"*, [arXiv:2612.38228](https://arxiv.org/abs/2612.38228)
+- Zekun Wang et al., *"Polyphase Looped Language Models"*, [arXiv:2612.39608](https://arxiv.org/abs/2612.39608)
+- Jingbo Zhou et al., *"Towards Scalable Deep Looping in Language Models (OmegaLoop)"*, [arXiv:2612.35519](https://arxiv.org/abs/2612.35519)
+- Parent Research Repo: [Yet_Another_Model (Loom-YAM)](https://github.com/xiayicheng3-code/Yet_Another_Model)

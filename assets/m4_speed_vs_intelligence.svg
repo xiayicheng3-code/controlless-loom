@@ -1,0 +1,218 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="420" viewBox="0 0 1180 420">
+  <rect width="1180" height="420" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <style>
+    .title { font: 600 13.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #0f172a; }
+    .sub { font: 400 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #64748b; }
+    .axis { font: 400 10.5px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #475569; }
+    .lbl { font: 600 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #334155; }
+    .anno { font: 600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace; }
+  </style>
+  <text x="64" y="28" class="title">1. 1.5B FFN Roofline (M_eff = V×K)</text>
+  <text x="64" y="45" class="sub">Apple M4 Metal · FP16 M*≈15 vs W4A16 INT4 M*≈5</text>
+  <text x="464" y="28" class="title">2. 1.35B E2E Overhead (K=2 vs K=1)</text>
+  <text x="464" y="45" class="sub">24L GQA+M-Route+65K head · dashed ≈ 1.3× iso-quality</text>
+  <text x="864" y="28" class="title">3. 1.35B E2E INT4 Throughput (tok/s)</text>
+  <text x="864" y="45" class="sub">V* snaps to M_eff=8,16 · K≥3 collides w/ drafters</text>
+  <rect x="206.2" y="62" width="77.8" height="274" fill="#eff6ff"/>
+  <text x="245.1" y="76" text-anchor="middle" class="anno" fill="#2563eb">FP16 plateau</text>
+  <line x1="64" y1="336.0" x2="394" y2="336.0" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="57" y="339.5" text-anchor="end" class="axis">0×</text>
+  <line x1="64" y1="296.9" x2="394" y2="296.9" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="57" y="300.4" text-anchor="end" class="axis">2×</text>
+  <line x1="64" y1="257.7" x2="394" y2="257.7" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="57" y="261.2" text-anchor="end" class="axis">4×</text>
+  <line x1="64" y1="218.6" x2="394" y2="218.6" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="57" y="222.1" text-anchor="end" class="axis">6×</text>
+  <line x1="64" y1="179.4" x2="394" y2="179.4" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="57" y="182.9" text-anchor="end" class="axis">8×</text>
+  <line x1="64" y1="140.3" x2="394" y2="140.3" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="57" y="143.8" text-anchor="end" class="axis">10×</text>
+  <line x1="64" y1="101.1" x2="394" y2="101.1" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="57" y="104.6" text-anchor="end" class="axis">12×</text>
+  <line x1="64" y1="62.0" x2="394" y2="62.0" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="57" y="65.5" text-anchor="end" class="axis">14×</text>
+  <line x1="64.0" y1="62" x2="64.0" y2="336" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="64.0" y="352" text-anchor="middle" class="axis">1</text>
+  <line x1="119.0" y1="62" x2="119.0" y2="336" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="119.0" y="352" text-anchor="middle" class="axis">2</text>
+  <line x1="174.0" y1="62" x2="174.0" y2="336" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="174.0" y="352" text-anchor="middle" class="axis">4</text>
+  <line x1="229.0" y1="62" x2="229.0" y2="336" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="229.0" y="352" text-anchor="middle" class="axis">8</text>
+  <line x1="284.0" y1="62" x2="284.0" y2="336" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="284.0" y="352" text-anchor="middle" class="axis">16</text>
+  <line x1="339.0" y1="62" x2="339.0" y2="336" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="339.0" y="352" text-anchor="middle" class="axis">32</text>
+  <line x1="394.0" y1="62" x2="394.0" y2="336" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="394.0" y="352" text-anchor="middle" class="axis">64</text>
+  <rect x="64" y="62" width="330" height="274" fill="none" stroke="#cbd5e1" stroke-width="1"/>
+  <path d="M64.0,316.4 L119.0,314.1 L151.2,313.8 L174.0,304.2 L206.2,299.7 L229.0,297.4 L261.2,293.9 L284.0,296.2 L316.2,273.9 L339.0,279.8 L371.2,248.5 L394.0,248.9" fill="none" stroke="#2563eb" stroke-width="2.4"/>
+  <circle cx="64.0" cy="316.4" r="3.2" fill="#2563eb"/>
+  <circle cx="119.0" cy="314.1" r="3.2" fill="#2563eb"/>
+  <circle cx="151.2" cy="313.8" r="3.2" fill="#2563eb"/>
+  <circle cx="174.0" cy="304.2" r="3.2" fill="#2563eb"/>
+  <circle cx="206.2" cy="299.7" r="3.2" fill="#2563eb"/>
+  <circle cx="229.0" cy="297.4" r="3.2" fill="#2563eb"/>
+  <circle cx="261.2" cy="293.9" r="3.2" fill="#2563eb"/>
+  <circle cx="284.0" cy="296.2" r="3.2" fill="#2563eb"/>
+  <circle cx="316.2" cy="273.9" r="3.2" fill="#2563eb"/>
+  <circle cx="339.0" cy="279.8" r="3.2" fill="#2563eb"/>
+  <circle cx="371.2" cy="248.5" r="3.2" fill="#2563eb"/>
+  <circle cx="394.0" cy="248.9" r="3.2" fill="#2563eb"/>
+  <path d="M64.0,316.4 L119.0,302.5 L151.2,296.3 L174.0,294.6 L206.2,279.6 L229.0,279.4 L261.2,243.5 L284.0,247.5 L316.2,192.6 L339.0,194.7 L371.2,86.1 L394.0,81.8" fill="none" stroke="#ea580c" stroke-width="2.4"/>
+  <circle cx="64.0" cy="316.4" r="3.2" fill="#ea580c"/>
+  <circle cx="119.0" cy="302.5" r="3.2" fill="#ea580c"/>
+  <circle cx="151.2" cy="296.3" r="3.2" fill="#ea580c"/>
+  <circle cx="174.0" cy="294.6" r="3.2" fill="#ea580c"/>
+  <circle cx="206.2" cy="279.6" r="3.2" fill="#ea580c"/>
+  <circle cx="229.0" cy="279.4" r="3.2" fill="#ea580c"/>
+  <circle cx="261.2" cy="243.5" r="3.2" fill="#ea580c"/>
+  <circle cx="284.0" cy="247.5" r="3.2" fill="#ea580c"/>
+  <circle cx="316.2" cy="192.6" r="3.2" fill="#ea580c"/>
+  <circle cx="339.0" cy="194.7" r="3.2" fill="#ea580c"/>
+  <circle cx="371.2" cy="86.1" r="3.2" fill="#ea580c"/>
+  <circle cx="394.0" cy="81.8" r="3.2" fill="#ea580c"/>
+  <text x="390.0" y="73.8" text-anchor="end" class="anno" fill="#ea580c">INT4 W4A16: 13.0×</text>
+  <text x="390.0" y="239.9" text-anchor="end" class="anno" fill="#2563eb">FP16 Best: 4.45×</text>
+  <text x="229.0" y="370" text-anchor="middle" class="lbl">Effective Batch M_eff = V × K (log₂)</text>
+  <line x1="72" y1="391" x2="88" y2="391" stroke="#2563eb" stroke-width="2.5"/><text x="93" y="395" class="axis">FP16 (IL-f4 + SGMM)</text>
+  <line x1="239" y1="391" x2="255" y2="391" stroke="#ea580c" stroke-width="2.5"/><text x="260" y="395" class="axis">INT4 q4_g64 (W4A16)</text>
+  <rect x="464" y="179.4" width="330" height="156.6" fill="#f0fdf4"/>
+  <line x1="464" y1="296.9" x2="794" y2="296.9" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="none"/>
+  <text x="457" y="300.4" text-anchor="end" class="axis">1.0×</text>
+  <line x1="464" y1="257.7" x2="794" y2="257.7" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="none"/>
+  <text x="457" y="261.2" text-anchor="end" class="axis">1.1×</text>
+  <line x1="464" y1="218.6" x2="794" y2="218.6" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="none"/>
+  <text x="457" y="222.1" text-anchor="end" class="axis">1.2×</text>
+  <line x1="464" y1="179.4" x2="794" y2="179.4" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="5,3"/>
+  <text x="457" y="182.9" text-anchor="end" class="axis">1.3×</text>
+  <line x1="464" y1="140.3" x2="794" y2="140.3" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="none"/>
+  <text x="457" y="143.8" text-anchor="end" class="axis">1.4×</text>
+  <line x1="464" y1="101.1" x2="794" y2="101.1" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="none"/>
+  <text x="457" y="104.6" text-anchor="end" class="axis">1.5×</text>
+  <line x1="464" y1="62.0" x2="794" y2="62.0" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="none"/>
+  <text x="457" y="65.5" text-anchor="end" class="axis">1.6×</text>
+  <line x1="464" y1="179.4" x2="794" y2="179.4" stroke="#16a34a" stroke-width="1.4" stroke-dasharray="5,3"/>
+  <text x="790" y="174.4" text-anchor="end" class="anno" fill="#15803d">~1.30× iso-quality K=1</text>
+  <line x1="464.0" y1="62" x2="464.0" y2="336" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="464.0" y="352" text-anchor="middle" class="axis">V=1</text>
+  <line x1="511.1" y1="62" x2="511.1" y2="336" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="511.1" y="352" text-anchor="middle" class="axis">V=2</text>
+  <line x1="558.3" y1="62" x2="558.3" y2="336" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="558.3" y="352" text-anchor="middle" class="axis">V=3</text>
+  <line x1="605.4" y1="62" x2="605.4" y2="336" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="605.4" y="352" text-anchor="middle" class="axis">V=4</text>
+  <line x1="652.6" y1="62" x2="652.6" y2="336" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="652.6" y="352" text-anchor="middle" class="axis">V=5</text>
+  <line x1="699.7" y1="62" x2="699.7" y2="336" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="699.7" y="352" text-anchor="middle" class="axis">V=6</text>
+  <line x1="794.0" y1="62" x2="794.0" y2="336" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="794.0" y="352" text-anchor="middle" class="axis">V=8</text>
+  <rect x="464" y="62" width="330" height="274" fill="none" stroke="#cbd5e1" stroke-width="1"/>
+  <path d="M464.0,272.2 L511.1,248.9 L558.3,177.9 L605.4,243.6 L652.6,273.1 L699.7,266.7 L794.0,242.7" fill="none" stroke="#2563eb" stroke-width="2.4"/>
+  <circle cx="464.0" cy="272.2" r="3.3" fill="#2563eb"/>
+  <circle cx="511.1" cy="248.9" r="3.3" fill="#2563eb"/>
+  <circle cx="558.3" cy="177.9" r="3.3" fill="#2563eb"/>
+  <circle cx="605.4" cy="243.6" r="3.3" fill="#2563eb"/>
+  <circle cx="652.6" cy="273.1" r="3.3" fill="#2563eb"/>
+  <circle cx="699.7" cy="266.7" r="3.3" fill="#2563eb"/>
+  <circle cx="794.0" cy="242.7" r="3.3" fill="#2563eb"/>
+  <path d="M464.0,203.6 L511.1,209.3 L558.3,280.5 L605.4,285.5 L652.6,168.0 L699.7,185.1 L794.0,206.3" fill="none" stroke="#059669" stroke-width="2.4"/>
+  <circle cx="464.0" cy="203.6" r="3.3" fill="#059669"/>
+  <circle cx="511.1" cy="209.3" r="3.3" fill="#059669"/>
+  <circle cx="558.3" cy="280.5" r="3.3" fill="#059669"/>
+  <circle cx="605.4" cy="285.5" r="3.3" fill="#059669"/>
+  <circle cx="652.6" cy="168.0" r="3.3" fill="#059669"/>
+  <circle cx="699.7" cy="185.1" r="3.3" fill="#059669"/>
+  <circle cx="794.0" cy="206.3" r="3.3" fill="#059669"/>
+  <path d="M464.0,157.9 L511.1,239.0 L558.3,97.8 L605.4,198.3 L652.6,127.7 L699.7,132.8 L794.0,122.8" fill="none" stroke="#ea580c" stroke-width="2.4"/>
+  <circle cx="464.0" cy="157.9" r="3.3" fill="#ea580c"/>
+  <circle cx="511.1" cy="239.0" r="3.3" fill="#ea580c"/>
+  <circle cx="558.3" cy="97.8" r="3.3" fill="#ea580c"/>
+  <circle cx="605.4" cy="198.3" r="3.3" fill="#ea580c"/>
+  <circle cx="652.6" cy="127.7" r="3.3" fill="#ea580c"/>
+  <circle cx="699.7" cy="132.8" r="3.3" fill="#ea580c"/>
+  <circle cx="794.0" cy="122.8" r="3.3" fill="#ea580c"/>
+  <path d="M464.0,138.0 L558.3,189.1 L605.4,199.7 L699.7,174.4 L794.0,197.8" fill="none" stroke="#ea580c" stroke-width="1.8" stroke-dasharray="4,3"/>
+  <circle cx="464.0" cy="138.0" r="2.6" fill="#ea580c"/>
+  <circle cx="558.3" cy="189.1" r="2.6" fill="#ea580c"/>
+  <circle cx="605.4" cy="199.7" r="2.6" fill="#ea580c"/>
+  <circle cx="699.7" cy="174.4" r="2.6" fill="#ea580c"/>
+  <circle cx="794.0" cy="197.8" r="2.6" fill="#ea580c"/>
+  <text x="605.4" y="299.5" text-anchor="middle" class="anno" fill="#059669">INT8 1.03×</text>
+  <text x="790.0" y="256.8" text-anchor="end" class="anno" fill="#2563eb">FP16 1.14×</text>
+  <text x="790.0" y="116.1" text-anchor="end" class="anno" fill="#ea580c">INT4 1.44× (4K: 1.25×)</text>
+  <text x="629.0" y="370" text-anchor="middle" class="lbl">Verified Draft Length V (γ = V − 1)</text>
+  <line x1="468" y1="391" x2="482" y2="391" stroke="#2563eb" stroke-width="2.5"/><text x="486" y="395" class="axis">FP16</text>
+  <line x1="532" y1="391" x2="546" y2="391" stroke="#059669" stroke-width="2.5"/><text x="550" y="395" class="axis">INT8</text>
+  <line x1="596" y1="391" x2="610" y2="391" stroke="#ea580c" stroke-width="2.5"/><text x="614" y="395" class="axis">INT4 512</text>
+  <line x1="684" y1="391" x2="700" y2="391" stroke="#ea580c" stroke-width="2" stroke-dasharray="4,3"/><text x="704" y="395" class="axis">INT4 4K</text>
+  <line x1="864" y1="336.0" x2="1154" y2="336.0" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="857" y="339.5" text-anchor="end" class="axis">0</text>
+  <line x1="864" y1="283.8" x2="1154" y2="283.8" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="857" y="287.3" text-anchor="end" class="axis">20</text>
+  <line x1="864" y1="231.6" x2="1154" y2="231.6" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="857" y="235.1" text-anchor="end" class="axis">40</text>
+  <line x1="864" y1="179.4" x2="1154" y2="179.4" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="857" y="182.9" text-anchor="end" class="axis">60</text>
+  <line x1="864" y1="127.2" x2="1154" y2="127.2" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="857" y="130.7" text-anchor="end" class="axis">80</text>
+  <line x1="864" y1="75.0" x2="1154" y2="75.0" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="857" y="78.5" text-anchor="end" class="axis">100</text>
+  <line x1="864.0" y1="62" x2="864.0" y2="336" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="864.0" y="352" text-anchor="middle" class="axis">V=1</text>
+  <line x1="905.4" y1="62" x2="905.4" y2="336" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="905.4" y="352" text-anchor="middle" class="axis">V=2</text>
+  <line x1="946.9" y1="62" x2="946.9" y2="336" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="946.9" y="352" text-anchor="middle" class="axis">V=3</text>
+  <line x1="988.3" y1="62" x2="988.3" y2="336" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="988.3" y="352" text-anchor="middle" class="axis">V=4</text>
+  <line x1="1029.7" y1="62" x2="1029.7" y2="336" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="1029.7" y="352" text-anchor="middle" class="axis">V=5</text>
+  <line x1="1071.1" y1="62" x2="1071.1" y2="336" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="1071.1" y="352" text-anchor="middle" class="axis">V=6</text>
+  <line x1="1154.0" y1="62" x2="1154.0" y2="336" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="1154.0" y="352" text-anchor="middle" class="axis">V=8</text>
+  <rect x="864" y="62" width="290" height="274" fill="none" stroke="#cbd5e1" stroke-width="1"/>
+  <path d="M864.0,179.9 L905.4,135.3 L946.9,89.3 L988.3,92.3 L1029.7,110.1 L1071.1,104.3 L1154.0,92.9" fill="none" stroke="#2563eb" stroke-width="2.0"/>
+  <circle cx="864.0" cy="179.9" r="2.8" fill="#2563eb"/>
+  <circle cx="905.4" cy="135.3" r="2.8" fill="#2563eb"/>
+  <circle cx="946.9" cy="89.3" r="2.8" fill="#2563eb"/>
+  <circle cx="988.3" cy="92.3" r="2.8" fill="#2563eb"/>
+  <circle cx="1029.7" cy="110.1" r="2.8" fill="#2563eb"/>
+  <circle cx="1071.1" cy="104.3" r="2.8" fill="#2563eb"/>
+  <circle cx="1154.0" cy="92.9" r="2.8" fill="#2563eb"/>
+  <path d="M864.0,220.8 L905.4,161.1 L946.9,172.5 L988.3,141.3 L1029.7,178.2 L1071.1,172.7 L1154.0,167.7" fill="none" stroke="#059669" stroke-width="2.8"/>
+  <circle cx="864.0" cy="220.8" r="3.6" fill="#059669"/>
+  <circle cx="905.4" cy="161.1" r="3.6" fill="#059669"/>
+  <circle cx="946.9" cy="172.5" r="3.6" fill="#059669"/>
+  <circle cx="988.3" cy="141.3" r="3.6" fill="#059669"/>
+  <circle cx="1029.7" cy="178.2" r="3.6" fill="#059669"/>
+  <circle cx="1071.1" cy="172.7" r="3.6" fill="#059669"/>
+  <circle cx="1154.0" cy="167.7" r="3.6" fill="#059669"/>
+  <path d="M864.0,221.3 L905.4,198.7 L946.9,208.7 L988.3,194.7 L1029.7,180.0 L1071.1,213.2 L1154.0,203.3" fill="none" stroke="#d97706" stroke-width="2.0"/>
+  <circle cx="864.0" cy="221.3" r="2.8" fill="#d97706"/>
+  <circle cx="905.4" cy="198.7" r="2.8" fill="#d97706"/>
+  <circle cx="946.9" cy="208.7" r="2.8" fill="#d97706"/>
+  <circle cx="988.3" cy="194.7" r="2.8" fill="#d97706"/>
+  <circle cx="1029.7" cy="180.0" r="2.8" fill="#d97706"/>
+  <circle cx="1071.1" cy="213.2" r="2.8" fill="#d97706"/>
+  <circle cx="1154.0" cy="203.3" r="2.8" fill="#d97706"/>
+  <path d="M864.0,232.0 L905.4,191.3 L946.9,207.2 L988.3,189.8 L1029.7,221.2 L1071.1,209.7 L1154.0,192.4" fill="none" stroke="#dc2626" stroke-width="2.0"/>
+  <circle cx="864.0" cy="232.0" r="2.8" fill="#dc2626"/>
+  <circle cx="905.4" cy="191.3" r="2.8" fill="#dc2626"/>
+  <circle cx="946.9" cy="207.2" r="2.8" fill="#dc2626"/>
+  <circle cx="988.3" cy="189.8" r="2.8" fill="#dc2626"/>
+  <circle cx="1029.7" cy="221.2" r="2.8" fill="#dc2626"/>
+  <circle cx="1071.1" cy="209.7" r="2.8" fill="#dc2626"/>
+  <circle cx="1154.0" cy="192.4" r="2.8" fill="#dc2626"/>
+  <text x="946.9" y="82.4" text-anchor="middle" class="anno" fill="#2563eb">K=1: 94.5</text>
+  <text x="992.3" y="134.3" text-anchor="middle" class="anno" fill="#059669">K=2 peak: 74.6 (M=8)</text>
+  <text x="1029.7" y="172.0" text-anchor="middle" class="anno" fill="#d97706">K=3: 59.8</text>
+  <text x="1075.1" y="233.2" text-anchor="middle" class="anno" fill="#dc2626">K=4 collides</text>
+  <text x="1009.0" y="370" text-anchor="middle" class="lbl">Verified Draft Length V (τ = 1.0 → 3.45)</text>
+  <line x1="870" y1="391" x2="884" y2="391" stroke="#2563eb" stroke-width="2.5"/><text x="888" y="395" class="axis">K=1</text>
+  <line x1="942" y1="391" x2="956" y2="391" stroke="#059669" stroke-width="2.5"/><text x="960" y="395" class="axis">K=2</text>
+  <line x1="1014" y1="391" x2="1028" y2="391" stroke="#d97706" stroke-width="2.5"/><text x="1032" y="395" class="axis">K=3</text>
+  <line x1="1086" y1="391" x2="1100" y2="391" stroke="#dc2626" stroke-width="2.5"/><text x="1104" y="395" class="axis">K=4</text>
+</svg>

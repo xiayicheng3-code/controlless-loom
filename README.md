@@ -2,7 +2,8 @@
 
 > **TL;DR (31.0M / 1.0B tokens, Kaggle 2× T4):**
 > 1. **Control-less (`controlless_k1` vs. `baseline`):** Removing LoomFormer's separate vector Control Stream `x` and keeping **only** a single matrix residual stream `M [12 × 96]` (at strictly matched `3d = 1152` residual width, `31.0M` params, and `0.219 GFLOP/tok`) — routed purely from **Slot 0** (`M[..., 0, :]`) with Per-Slot RMSNorm — shows **zero degradation** and beats our dual-stream baseline on **62 / 62 consecutive evals** (`val_loss`: **`3.0983`** vs. `3.1072`, **`-0.0089` nats**).
-> 2. **Edge MIMO-FFN (`mimo_k2` vs. `controlless_k1`):** On that exact same `M`-only substrate, routing **`K = 2` distinct 384-dim inputs** from Slot 0 through the **same shared SwiGLU FFN** (writing `2 × 6 = 12/12` full rank back to `M`) stays **93% orthogonal across all 12 layers** (`cos(u₀, u₁) = 0.0729`, zero collapse) and drops val loss to **`3.0772`** (**`-0.0212` vs. `controlless_k1`**, **`-0.0301` vs. `baseline`**) at identical `31.0M` parameters and `1×` weight/KV-cache RAM (measured **`1.015×–1.098×`** best-of-column FP16 FFN decode latency across 31M–1.5B on Apple M4 Metal with fused `M = K` kernels, and **`~1.10×`** under INT4 `q4_g64`; see Caveats).
+> 2. **Edge MIMO-FFN (`mimo_k2` vs. `controlless_k1`):** On that exact same `M`-only substrate, routing **`K = 2` distinct 384-dim inputs** from Slot 0 through the **same shared SwiGLU FFN** (writing `2 × 6 = 12/12` full rank back to `M`) stays **93% orthogonal across all 12 layers** (`cos(u₀, u₁) = 0.0729`, zero collapse) and drops val loss to **`3.0772`** (**`-0.0212` vs. `controlless_k1`**, **`-0.0301` vs. `baseline`**) at identical `31.0M` parameters and `1×` weight/KV-cache RAM.
+> 3. **Speed vs. Intelligence Verdict (Apple M4 Metal, `1.35B` E2E across `V = 1..8` speculative verification & `K = 1..4`):** **`K = 2`** is a clear iso-quality win in **FP16 (`1.05×–1.14×` E2E across `V = 1..8`; `1.06×` at `V = 8, ctx = 4K`)**, **INT8 `W8A16` (`1.01×–1.04×` E2E at `V = 3, 4`)**, and **native `FP8`/`NVFP4` Tensor Core GPUs (`M* ≈ 130–315`)**. **Honest negative boundary:** on **weight-only `W4A16` INT4** edge GPUs without native 4-bit matrix units (e.g., base Apple M4), the ridge point collapses to `M* ≈ 4–5`, so **`K ≥ 3` collides severely with speculative drafters (`1.5×–1.97×`)** and **`K = 2` (`1.25×–1.44×`)** is a RAM-footprint rather than raw-speed win (see [Section 3](#3-speed-vs-intelligence-verdict-m4-roofline-dynamic-drafters--precision-boundaries)).
 >
 > **Scope & Calibration:** Exploratory 31M/1B-token demonstration rather than a final verdict at 1B–3B+ scale. We used one default AdamW recipe (no HP sweep) and a fused dual-head FFN baseline (`W_down_fused`) rather than LoomPythia's split `ffn_x + ffn_m`. See **Honest Caveats & Scaling Notes** below (including the Prefill compute roofline caveat for MIMO-FFN and larger-scale considerations).
 
@@ -67,22 +68,60 @@ All 3 runs trained on **2× NVIDIA T4 (DDP, FP16 + GradScaler, FP32 residual & n
 
 ---
 
-## 3. Honest Caveats, Roofline Tradeoffs & Scaling Notes
+## 3. Speed vs. Intelligence Verdict: M4 Roofline, Dynamic Drafters & Precision Boundaries
+
+Because MIMO-FFN (`K` branches) and speculative decoding / MTP (`V = γ + 1` verified tokens per step) both draw from the **exact same decode memory-bandwidth surplus**, every FFN layer simply sees an effective batch of **`M_eff = V × K`**, while Attention, KV-cache, and `lm_head` scale **only with `V`** (never `K`).
+
+We benchmarked both the isolated FFN roofline (`M_eff = 1..64`, [`benchmarks/sweep_m_eff_m4.py`](benchmarks/sweep_m_eff_m4.py)) and a full 24-layer **`1.35B` Control-less Loom + MIMO-FFN End-to-End decoder** (`M [V, 12, 512]`, GQA `4:1`, RoPE-32, pre-allocated KV cache, `65K` `lm_head`, [`benchmarks/bench_e2e_1_5b_m4.py`](benchmarks/bench_e2e_1_5b_m4.py)) across **`V ∈ {1, 2, 3, 4, 5, 6, 8}` × `K ∈ {1, 2, 3, 4}`** in **FP16, INT8 (`q8_g64`), and INT4 (`q4_g64`)** on Apple M4 GPU (strict best-of-breed kernels including custom `IL-f4`, `Q4-256`, and `BM ∈ {8, 16, 32}` `simdgroup_matrix` fused `W_gu + SiLU` / `W_down` Flash-Dequant kernels, 5 interleaved rounds to eliminate DVFS drift).
+
+![Apple M4 Speed vs. Intelligence Verdict](assets/m4_speed_vs_intelligence.svg)
+
+### 3.1 The Precision Boundary Law: Weight-Only (`W4A16`) vs. Native Tensor Cores (`FP8` / `NVFP4`)
+
+The hardware compute-to-bandwidth knee (`M*`, rows where FFN transitions from memory-bound to compute-bound) is governed by:
+
+```text
+M*  =  (Peak Matrix TFLOPS / DRAM Bandwidth GB/s)  ×  (Bytes per Weight / 2)
+```
+
+- **Base Apple M4 (`~75–81 GB/s`, `~1.14–1.30 TFLOPS` sustained FFN):**
+  - **FP16 (`2.0 B/wt`):** **`M* ≈ 14–16`** — `1.5B` FFN stays nearly flat from `M_eff = 6` (`38.9 ms`) through **`M_eff = 16` (`42.7 ms`, `2.03×` of `M=1`)**, beating Stock MLX by **`1.8×–3.5×`** across `M = 2..16`.
+  - **Weight-Only INT4 (`q4_g64` / `Q4_0`, `W4A16`, `0.56 B/wt`, `1×` FP16 ALUs):** Because M4 lacks native 4-bit matrix units, dequantizing to FP16 shrinks weight traffic `3.5×` *without* increasing compute → **`M*` collapses to `4–5` rows** (`M = 16` is `4.52×`, `M = 32` is `7.22×`, `M = 64` is `12.99×`).
+- **Native Low-Precision Tensor Core GPUs (`FP8` on H100 / RTX 4090–5090; `NVFP4` on B200 / RTX 5090):** Compute scales **`2×` (`FP8`) / `4×` (`NVFP4`)** alongside weight compression (`0.5×` / `0.28×`), so **`M*` remains invariant at `~130–315` rows** — MIMO-FFN (`K = 2..4`) and tree/block drafters (`V = 8..16`) **do not collide**.
+
+### 3.2 Full `1.35B` End-to-End Verdict (`V = 1..8` × `K = 1..4`, Best-of-Breed Kernels)
+
+Against a roughly `~1.3×` larger dense `K = 1` model needed to match `mimo_k2`'s `-0.021` to `-0.030` nat loss gain (at `~1.3×` more RAM and `~1.3×` decode latency), our real `1.35B` E2E measurements draw a sharp boundary:
+
+| Deployment Regime | Measured `K=2 / K=1` E2E Cost (`ctx 512 → 4K`) | Measured `K=3, 4 / K=1` E2E (`ctx 512`) | Optimal Verify `V*` for `K=2` | Iso-Quality Verdict (Even *With* a Drafter!) |
+| :--- | :---: | :---: | :---: | :--- |
+| **FP16 on Apple M4** (`2.33 GB`, `V = 1..8`) | **`1.06×–1.14×`** → **`1.05×–1.06×`** *(at `V=1, 8`)* | `1.10×–1.41×` | **`V = 8`** (`M=16`, `44.5 tok/s`) | **Clear Win for `K = 2`:** `~15–20%` faster & `~25%` less RAM than iso-quality `K = 1`. |
+| **INT8 `q8_g64` (`W8A16`, Mac default)** (`1.24 GB`, `Q8-SGMM` `2.06×` vs Stock) | **`1.03×–1.04×`** → **`1.01×–1.04×`** *(at `V=3, 4`!)* | `1.12×–1.76×` | **`V = 4`** (`M=8`, `59.6 tok/s`) | **Clear Win for `K = 2`:** `V = 4, K = 2` packs the exact same `BM = 8` tile (`1.01×–1.03×` of `K = 1`!). |
+| **INT4 `q4_g64` (`W4A16`, base M4)** (`0.66 GB`, `Q4-SGMM` `1.5–2.0×` vs Stock) | **`1.25×–1.44×`** → **`1.25×`** *(at `V=4, 8`)* | **`1.36×–1.97×`** | **`V = 4`** (`M=8`, `74.6 tok/s`) | **Mixed / Negative Boundary:** **`K ≥ 3` is a negative result** with drafters; **`K = 2`** is roughly tied in speed at iso-quality, winning mainly on **RAM footprint (`~25%` smaller)** or **long context (`ctx ≥ 4K`)**. |
+| **Native `FP8` / `NVFP4` GPUs** *(RTX 4090/5090, H100/B200, INT4 NPU)* | **`~1.00×–1.05×`** *(analytical, `M* ≥ 130`)* | **`~1.00×–1.10×`** | `V = 8..16` | **Clear Win:** `M*` does not collapse; higher `K` and tree/block drafters coexist cleanly. |
+
+**Two Additional Systems Findings From the `1.35B` E2E Sweep:**
+1. **Hardware-Coupled `V*` Quantization:** Because `simdgroup_matrix` tiles on `8`-row boundaries, overshooting `M_eff = 8` or `16` *reduces* net throughput. With `K = 2` in INT4/INT8, capping a dynamic drafter at **`V = 4` (`M = 8`, `74.6 tok/s` INT4)** beats `V = 5, 6, 8` (`60.5–64.5 tok/s`); with `K = 3`, **`V = 5` (`M = 15`)** beats both `V = 4` and `V = 6` across all 3 precisions!
+2. **Unfused `M`-Stream Routing Overhead (`11 MB` weights → `3.3–5.9 ms`):** In the `1.35B` subsystem breakdown (`ctx = 512`), unfused `M-Route` (`Per-Slot RMSNorm + Slot0PortGen + MRead/MWrite + FrobeniusNorm`) takes **`9.0%` of FP16 (`4.0 ms`)**, **`17.2%` of INT8 (`3.9 ms`)**, and **`19.3%` of INT4 (`3.3 ms`)** at `V = 1`—almost entirely from `384` tiny separate MLX launches (`~10 μs` each; bandwidth floor is `0.14 ms`). Because the entire `M [12 × 512]` state is only **`12 KB`**, fusing Attention↔FFN routing into **2 single-threadgroup SRAM Bridge kernels per layer** would reclaim **`~3–4 ms` (~18% E2E INT4 speedup)**.
+
+Raw sweep JSONs are committed in [`results/m4_benchmarks/`](results/m4_benchmarks/).
+
+---
+
+## 4. Honest Caveats & Scaling Notes
 
 1. **Iso-Token / Edge Decode vs. Iso-FLOP / Prefill Roofline:**
    - **Control-less (`controlless_k1`)** is a pure **iso-FLOP** win (`0.2189` vs. `0.2190 GFLOP/tok`, `-0.0089` val loss across 62/62 evals).
    - **Edge MIMO-FFN (`mimo_k2`)** is an **iso-parameter / iso-edge-decode-bandwidth** win (`-0.0212` further over `controlless_k1`, `-0.0301` vs. `baseline`), NOT a pretraining iso-FLOP win (`mimo_k2` uses `1.71×` training FLOPs/tok; at `218.9 PFLOPs` cumulative FLOPs it has only seen `583M` tokens mid-schedule and sits at `3.1858` vs. `controlless_k1`'s annealed `3.0983`).
-   - **Edge Decode & Prefill Reality Check (DVFS-Controlled Interleaved Benchmarks on Apple M4 Metal / MLX `0.31.1`):**
-     - **Fused `M = K` Metal FFN Roofline (strict best-of-column across 5 interleaved rounds):** Stock inference runtimes (MLX Metal, PyTorch CPU) split `M = 1` (`GEMV`) from `M ≥ 2` (`BM = 32` `GEMM`), creating a `1.87×–3.3×` dispatch cliff at `K = 2`. Fusing `W_gate + W_up + SiLU (+ softcap)` into a single page-interleaved `[d_ff, 2, d]` multi-vector Metal kernel speeds up **both** `K = 1` (`+9.5%–25%` faster than stock MLX) and `K = 2` (`1.5×–3.1×` faster), bringing strict best-of-column FFN decode overhead down to **`1.015×` at 31M FP16** (`1.27` vs. `1.29 ms`), **`1.040×` at 350M FP16** (`9.38` vs. `9.75 ms`), **`1.098×` at 1.5B FP16** (`29.05` vs. `31.88 ms`), and **`1.100×` at 1.5B INT4 `q4_g64`** (`6.96` vs. `7.66 ms`).
-     - **Real 31M End-to-End Decode (5 interleaved rounds, pre-padded in-place KV cache):** Plugging the fused FFN into our trained 31M checkpoints brings `mimo_k2` (`6.04 ms/tok`, `165.5 tok/s`, best `4.37 ms`) to parity with `controlless_k1` (`6.16 ms/tok`, `162.3 tok/s`, best `4.55 ms`). Both sit behind `baseline` (`5.19 ms/tok`, `192.6 tok/s`, best `4.23 ms`) in raw 31M decode latency because `baseline` has a `9.3%` narrower FFN (`d_ff = 1328` vs. `1624`), `8` vs. `12` M-slots, and skips final-layer `MWrite`/readout.
-     - **Edge Prefill Caveat:** During **long-prompt prefill**, prompt tokens saturate edge MAC arrays, so `K = 2` pays `~1.33×–1.7×` prefill TTFT (`23.25 ms` vs. `17.47 ms` at `T = 256` on M4 MLX). A natural follow-up is **Elastic / Token-Selective `K ∈ {1, 2}`** via Branch-1 dropout or a lightweight Slot-0 difficulty gate during training (cf. `VersatileFFN`), running `K = 1` (or top-25% hard prompt tokens) for prefill and unconditional `K = 2` for decode on the exact same weights.
+   - **Real 31M End-to-End Decode (5 interleaved rounds on M4, pre-padded KV cache):** With fused `IL-f4` FFN on our trained 31M checkpoints, `mimo_k2` (`6.04 ms/tok`, `165.5 tok/s`, best `4.37 ms`) matches `controlless_k1` (`6.16 ms/tok`, `162.3 tok/s`, best `4.55 ms`); both sit behind `baseline` (`5.19 ms/tok`, `192.6 tok/s`) because `baseline` has a `9.3%` narrower FFN (`d_ff = 1328` vs. `1624`), `8` vs. `12` M-slots, and skips final-layer `MWrite`/readout.
+   - **Edge Prefill Caveat:** During **long-prompt prefill**, prompt tokens saturate edge MAC arrays, so `K = 2` pays `~1.33×–1.7×` prefill TTFT (`23.25 ms` vs. `17.47 ms` at `T = 256` on M4 MLX). A natural follow-up is **Elastic / Token-Selective `K ∈ {1, 2}`** via Branch-1 dropout or a zero-init branch gate (`alpha_k`), running `K = 1` for prefill and `K = 2` for decode on the exact same weights.
 2. **Scale & Micro-Operators (Larger-Scale Caution):**
    - Whether dropping `x` / `W_o` and using a fused FFN holds at billion-parameter scale remains untested. At `d = 384` (`d / d_slot = 4`), `96`-dim slots + FFN cross-slot mixing suffice; at `d = 2048` (`d / d_slot = 16`), a persistent full-width `d`-dim container (`x` with `W_o`, or a wide `4 × d` matrix stream as in DDL/GDL-2) provides `16×` lower superposition interference variance for low-frequency global features. Testing Control-less + `W_o` and `4 × d` GDL-2 + MIMO-FFN at larger scale is an open question.
 3. **Experimental Scope:** Single default AdamW hyperparameter recipe (no HP sweep), fused dual-head `W_down_fused` baseline (rather than LoomPythia's split `ffn_x + ffn_m`, chosen to avoid fragmented kernels on GPU), and language modeling validation loss at 31M/1B-tok scale.
 
 ---
 
-## 4. Related Work & Connections
+## 5. Related Work & Connections
 
 - **LoomFormer** ([Xiao et al., arXiv:2611.30634](https://arxiv.org/abs/2611.30634)) & **Residual Matrix Transformers (RMT)** ([Mak & Flanigan, arXiv:2506.22696](https://arxiv.org/abs/2506.22696)): RMT drops the vector residual stream `x` for a pure outer-product matrix residual stream using **static** read/write keys (`K = 1`), whereas LoomFormer explicitly retains a separate vector Control Stream `x` alongside `M` (`d_k = 2n`, `RoPE(d_h/4) || NoPE(d_h)`) to enable **input-dependent dynamic circuit rewiring**. `controlless_k1` bridges the two: removing `x` completely while preserving dynamic per-token routing directly from **Slot 0** (`M[..., 0, :]`).
 - **Deep Delta Learning (DDL)** ([Zhang et al., arXiv:2601.00417](https://arxiv.org/abs/2601.00417)) & **Gated and Higher-Rank Delta Learning (GDL / DDL-2 / GDL-2)** ([Ta et al., arXiv:2612.38228](https://arxiv.org/abs/2612.38228)): Unify single matrix-state residuals (`d × d_v`, typically `4 × d`) with decay gating and higher-rank directional Delta erasure. While DDL / GDL-2 are **Single-Input, Multi-Output (SIMO)** into each sublayer, `mimo_k2` demonstrates **Multi-Input, Multi-Output (MIMO)** across a shared FFN — and combining GDL-2's directional erasure with MIMO-FFN is a clean next step.
@@ -92,7 +131,7 @@ All 3 runs trained on **2× NVIDIA T4 (DDP, FP16 + GradScaler, FP32 residual & n
 
 ---
 
-## 5. Quick Start & Reproduction
+## 6. Quick Start & Reproduction
 
 ```bash
 pip install torch numpy huggingface_hub pyarrow regex pytest
@@ -110,6 +149,10 @@ python controlless_loom.py --mode mimo_k2 --synthetic --tiny --max-steps 5 --no-
 torchrun --standalone --nproc_per_node=2 controlless_loom.py \
     --mode mimo_k2 --baseline-d-ff 1328 --batch-size 16 --grad-accum 2 \
     --max-steps 15259 --max-tokens 1000000000 --out-dir ./runs/mimo_k2
+
+# Apple Silicon MLX Metal benchmarks (requires mlx >= 0.30)
+python benchmarks/sweep_m_eff_m4.py      # Isolated FFN M_eff = 1..64 (FP16 & INT4)
+python benchmarks/bench_e2e_1_5b_m4.py   # 1.35B 24L E2E across V = 1..8 x K = 1..4 (FP16 / INT8 / INT4)
 ```
 
 ---

@@ -75,7 +75,7 @@ All 3 runs trained on **2× NVIDIA T4 (DDP, FP16 + GradScaler, FP32 residual & n
    - **Edge Prefill Caveat:** During batch-1 autoregressive **decode** (and even speculative verification up to `γ ≈ 4–8`), edge devices (Apple Metal GPU / ANE, Qualcomm Hexagon, Samsung Exynos) are deeply memory-bandwidth-bound, so `K = 2` is ~1.0× decode latency. During **long-prompt prefill**, however, prompt tokens saturate tiny edge MAC arrays, so `K = 2` pays `~1.5×–1.7×` prefill TTFT. A natural follow-up is **Elastic `K ∈ {1, 2}`** via Branch-1 dropout during training (run `K = 1` for prefill, `K = 2` for decode on the exact same weights).
 2. **Scale & Micro-Operators (Larger-Scale Caution):**
    - Whether dropping `x` / `W_o` and using a fused FFN holds at billion-parameter scale remains untested. At `d = 384` (`d / d_slot = 4`), `96`-dim slots + FFN cross-slot mixing suffice; at `d = 2048` (`d / d_slot = 16`), a persistent full-width `d`-dim container (`x` with `W_o`, or a wide `4 × d` matrix stream as in DDL/GDL-2) provides `16×` lower superposition interference variance for low-frequency global features. Testing Control-less + `W_o` and `4 × d` GDL-2 + MIMO-FFN at larger scale is an open question.
-3. **Experimental Scope:** Single default AdamW hyperparameter recipe (no HP sweep), fused YAM-v4 `W_down_fused` baseline (rather than LoomPythia's split `ffn_x + ffn_m`), and language modeling validation loss at 31M/1B-tok scale.
+3. **Experimental Scope:** Single default AdamW hyperparameter recipe (no HP sweep), fused dual-head `W_down_fused` baseline (rather than LoomPythia's split `ffn_x + ffn_m`, chosen to avoid fragmented kernels on GPU), and language modeling validation loss at 31M/1B-tok scale.
 
 ---
 
@@ -116,4 +116,3 @@ torchrun --standalone --nproc_per_node=2 controlless_loom.py \
 - Steve Ta, Yifan Zhang, Shuzhen Li, Jianyi Zhang, Hossein Valavi, *"Gated and Higher-Rank Delta Learning"*, [arXiv:2612.38228](https://arxiv.org/abs/2612.38228)
 - Zekun Wang et al., *"Polyphase Looped Language Models"*, [arXiv:2612.39608](https://arxiv.org/abs/2612.39608)
 - Jingbo Zhou et al., *"Towards Scalable Deep Looping in Language Models (OmegaLoop)"*, [arXiv:2612.35519](https://arxiv.org/abs/2612.35519)
-- Parent Research Repo: [Yet_Another_Model (Loom-YAM)](https://github.com/xiayicheng3-code/Yet_Another_Model)

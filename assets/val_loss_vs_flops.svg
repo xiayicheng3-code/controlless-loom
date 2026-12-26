@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="400" viewBox="0 0 1040 400">
+  <rect width="1040" height="400" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <style>
+    .title { font: 600 15px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #0f172a; }
+    .sub { font: 400 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #64748b; }
+    .axis { font: 400 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #475569; }
+    .lbl { font: 600 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #334155; }
+    .anno { font: 600 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; }
+  </style>
+
+  <!-- Titles -->
+  <text x="68" y="28" class="title">Val Loss vs. Cumulative Training FLOPs (31.0M Iso-Param &amp; Iso-FLOP)</text>
+  <text x="68" y="45" class="sub">d=384, L=12, MQA 4:1, 3x Residual Width (1152), 1.0B ClimbMix tokens, 2M-tok 8K held-out val</text>
+  <text x="656" y="28" class="title">Δ Val Loss (controlless_k1 − baseline)</text>
+  <text x="656" y="45" class="sub">Lower is better · controlless_k1 wins 62 / 62 eval checkpoints</text>
+
+  <line x1="68" y1="325.2" x2="578" y2="325.2" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="60" y="329.2" text-anchor="end" class="axis">3.1</text>
+  <line x1="68" y1="291.5" x2="578" y2="291.5" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="60" y="295.5" text-anchor="end" class="axis">3.2</text>
+  <line x1="68" y1="257.9" x2="578" y2="257.9" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="60" y="261.9" text-anchor="end" class="axis">3.3</text>
+  <line x1="68" y1="224.2" x2="578" y2="224.2" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="60" y="228.2" text-anchor="end" class="axis">3.4</text>
+  <line x1="68" y1="190.6" x2="578" y2="190.6" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="60" y="194.6" text-anchor="end" class="axis">3.5</text>
+  <line x1="68" y1="156.9" x2="578" y2="156.9" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="60" y="160.9" text-anchor="end" class="axis">3.6</text>
+  <line x1="68" y1="123.3" x2="578" y2="123.3" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="60" y="127.3" text-anchor="end" class="axis">3.7</text>
+  <line x1="68" y1="89.6" x2="578" y2="89.6" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="60" y="93.6" text-anchor="end" class="axis">3.8</text>
+  <line x1="68" y1="56.0" x2="578" y2="56.0" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="60" y="60.0" text-anchor="end" class="axis">3.9</text>
+  <line x1="68.0" y1="56" x2="68.0" y2="342" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="68.0" y="360" text-anchor="middle" class="axis">10P</text>
+  <line x1="179.2" y1="56" x2="179.2" y2="342" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="179.2" y="360" text-anchor="middle" class="axis">20P</text>
+  <line x1="326.3" y1="56" x2="326.3" y2="342" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="326.3" y="360" text-anchor="middle" class="axis">50P</text>
+  <line x1="437.5" y1="56" x2="437.5" y2="342" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="437.5" y="360" text-anchor="middle" class="axis">100P</text>
+  <line x1="548.7" y1="56" x2="548.7" y2="342" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="548.7" y="360" text-anchor="middle" class="axis">200P</text>
+  <rect x="68" y="56" width="510" height="286" fill="none" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="323.0" y="386" text-anchor="middle" class="lbl">Cumulative Training FLOPs (PFLOPs = 10¹⁵, log scale)</text>
+  <text x="18" y="199.0" text-anchor="middle" transform="rotate(-90 18 199.0)" class="lbl">Validation Loss (nats)</text>
+  <polyline fill="none" stroke="#2563eb" stroke-width="2.4" stroke-linejoin="round" points="79.8,69.7 126.0,104.8 161.8,136.9 191.0,159.9 215.8,170.5 237.2,180.0 256.1,191.7 273.0,196.3 288.3,206.6 302.3,213.0 315.1,218.7 327.0,223.3 338.1,224.6 348.4,229.0 358.2,228.4 367.3,241.5 376.0,239.7 384.2,246.1 392.1,247.1 399.5,249.0 406.7,254.1 413.5,261.4 420.0,262.5 426.3,266.1 432.4,266.5 438.2,268.6 443.9,273.8 449.3,276.6 454.6,277.4 459.7,279.6 464.6,283.3 469.4,286.0 474.0,286.1 478.6,289.1 483.0,289.0 487.2,292.3 491.4,293.9 495.5,295.5 499.4,299.2 503.3,299.7 507.1,302.7 510.8,303.9 514.4,305.9 517.9,307.8 521.3,309.4 524.7,311.5 528.0,313.3 531.3,313.8 534.5,314.9 537.6,315.5 540.6,316.7 543.6,318.7 546.6,318.3 549.5,320.0 552.3,320.4 555.1,320.4 557.8,321.9 560.5,322.4 563.2,322.8 563.3,322.7"/>
+  <polyline fill="none" stroke="#059669" stroke-width="2.6" stroke-linejoin="round" points="79.8,80.4 125.9,114.0 161.7,142.5 191.0,166.0 215.7,176.2 237.1,184.3 256.1,195.7 273.0,199.1 288.3,212.1 302.2,216.9 315.1,222.3 327.0,227.2 338.0,229.4 348.4,235.3 358.1,234.5 367.3,245.7 376.0,246.0 384.2,248.8 392.0,252.5 399.5,255.0 406.6,260.7 413.5,264.5 420.0,266.7 426.3,270.6 432.4,270.2 438.2,270.8 443.8,277.6 449.3,281.6 454.5,280.5 459.6,285.3 464.6,286.4 469.3,288.8 474.0,289.4 478.5,293.4 482.9,293.7 487.2,296.7 491.4,297.4 495.4,297.9 499.4,302.3 503.3,304.1 507.0,306.6 510.7,307.1 514.3,308.8 517.9,311.5 521.3,312.3 524.7,315.3 528.0,316.7 531.2,317.7 534.4,318.8 537.5,318.9 540.6,320.1 543.6,321.6 546.5,321.9 549.4,322.9 552.3,323.1 555.1,323.7 557.8,324.7 560.5,325.3 563.1,326.0 563.2,325.7"/>
+  <circle cx="563.3" cy="322.7" r="4" fill="#2563eb"/>
+  <circle cx="563.2" cy="325.7" r="4" fill="#059669"/>
+  <rect x="333" y="68" width="233" height="58" rx="6" fill="#ffffff" fill-opacity="0.95" stroke="#e2e8f0"/>
+  <line x1="345" y1="87" x2="367" y2="87" stroke="#2563eb" stroke-width="2.5"/>
+  <text x="374" y="91" class="anno" fill="#1e293b">baseline (x + M)   3.1072</text>
+  <line x1="345" y1="109" x2="367" y2="109" stroke="#059669" stroke-width="2.5"/>
+  <text x="374" y="113" class="anno" fill="#047857">controlless_k1 (M) 3.0983</text>
+  <line x1="656" y1="342.0" x2="1012" y2="342.0" stroke="#f1f5f9" stroke-width="1"/>
+  <line x1="656" y1="306.2" x2="1012" y2="306.2" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="648" y="310.2" text-anchor="end" class="axis">-0.030</text>
+  <line x1="656" y1="270.5" x2="1012" y2="270.5" stroke="#f1f5f9" stroke-width="1"/>
+  <line x1="656" y1="234.8" x2="1012" y2="234.8" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="648" y="238.8" text-anchor="end" class="axis">-0.020</text>
+  <line x1="656" y1="199.0" x2="1012" y2="199.0" stroke="#f1f5f9" stroke-width="1"/>
+  <line x1="656" y1="163.2" x2="1012" y2="163.2" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="648" y="167.2" text-anchor="end" class="axis">-0.010</text>
+  <line x1="656" y1="127.5" x2="1012" y2="127.5" stroke="#f1f5f9" stroke-width="1"/>
+  <line x1="656" y1="91.7" x2="1012" y2="91.7" stroke="#94a3b8" stroke-width="1" stroke-dasharray="4,3"/>
+  <text x="648" y="95.7" text-anchor="end" class="axis">+0.000</text>
+  <line x1="656" y1="56.0" x2="1012" y2="56.0" stroke="#f1f5f9" stroke-width="1"/>
+  <line x1="656.0" y1="56" x2="656.0" y2="342" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="656.0" y="360" text-anchor="middle" class="axis">0P</text>
+  <line x1="735.1" y1="56" x2="735.1" y2="342" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="735.1" y="360" text-anchor="middle" class="axis">50P</text>
+  <line x1="814.2" y1="56" x2="814.2" y2="342" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="814.2" y="360" text-anchor="middle" class="axis">100P</text>
+  <line x1="893.3" y1="56" x2="893.3" y2="342" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="893.3" y="360" text-anchor="middle" class="axis">150P</text>
+  <line x1="972.4" y1="56" x2="972.4" y2="342" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="972.4" y="360" text-anchor="middle" class="axis">200P</text>
+  <path d="M 673.0,91.7 L 673.0,320.1 L 678.7,287.1 L 684.4,210.4 L 690.1,222.1 L 695.7,212.5 L 701.4,183.3 L 707.1,176.8 L 712.8,150.7 L 718.4,209.9 L 724.1,175.0 L 729.8,169.3 L 735.5,175.4 L 741.1,194.1 L 746.8,226.3 L 752.5,220.6 L 758.2,181.1 L 763.8,225.5 L 769.5,150.2 L 775.2,206.0 L 780.9,220.5 L 786.6,230.1 L 792.2,158.8 L 797.9,180.3 L 803.6,188.3 L 809.3,169.1 L 814.9,139.0 L 820.6,173.1 L 826.3,198.5 L 832.0,159.2 L 837.6,213.1 L 843.3,158.7 L 849.0,152.2 L 854.7,163.1 L 860.3,184.3 L 866.0,190.1 L 871.7,185.0 L 877.4,166.0 L 883.1,142.3 L 888.7,158.6 L 894.4,183.6 L 900.1,174.5 L 905.8,160.0 L 911.4,153.9 L 917.1,169.0 L 922.8,154.8 L 928.5,171.9 L 934.1,163.8 L 939.8,173.6 L 945.5,172.9 L 951.2,165.5 L 956.8,164.9 L 962.5,153.6 L 968.2,167.1 L 973.9,154.3 L 979.5,150.0 L 985.2,162.6 L 990.9,151.5 L 996.6,154.7 L 1002.3,158.3 L 1002.5,155.4 L 1002.5,91.7 Z" fill="#10b981" fill-opacity="0.14"/>
+  <polyline fill="none" stroke="#059669" stroke-width="2.2" stroke-linejoin="round" points="673.0,320.1 678.7,287.1 684.4,210.4 690.1,222.1 695.7,212.5 701.4,183.3 707.1,176.8 712.8,150.7 718.4,209.9 724.1,175.0 729.8,169.3 735.5,175.4 741.1,194.1 746.8,226.3 752.5,220.6 758.2,181.1 763.8,225.5 769.5,150.2 775.2,206.0 780.9,220.5 786.6,230.1 792.2,158.8 797.9,180.3 803.6,188.3 809.3,169.1 814.9,139.0 820.6,173.1 826.3,198.5 832.0,159.2 837.6,213.1 843.3,158.7 849.0,152.2 854.7,163.1 860.3,184.3 866.0,190.1 871.7,185.0 877.4,166.0 883.1,142.3 888.7,158.6 894.4,183.6 900.1,174.5 905.8,160.0 911.4,153.9 917.1,169.0 922.8,154.8 928.5,171.9 934.1,163.8 939.8,173.6 945.5,172.9 951.2,165.5 956.8,164.9 962.5,153.6 968.2,167.1 973.9,154.3 979.5,150.0 985.2,162.6 990.9,151.5 996.6,154.7 1002.3,158.3 1002.5,155.4"/>
+  <circle cx="1002.5" cy="155.4" r="4" fill="#059669"/>
+  <text x="994.5" y="145.4" text-anchor="end" class="anno" fill="#047857">-0.0089 @ 219P</text>
+  <rect x="656" y="56" width="356" height="286" fill="none" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="834.0" y="386" text-anchor="middle" class="lbl">Cumulative Training FLOPs (PFLOPs = 10¹⁵, linear)</text>
+</svg>

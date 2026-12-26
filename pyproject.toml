@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "controlless-loom"
+version = "0.1.0"
+description = "Exploratory PyTorch demonstration removing the separate vector Control Stream from LoomFormer via Slot-0 routing over a single matrix residual stream."
+requires-python = ">=3.10"
+dependencies = [
+    "torch>=2.3",
+    "numpy>=1.26",
+    "huggingface_hub>=0.24",
+    "pyarrow>=15.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "regex>=2024.0"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-q"
